@@ -1,163 +1,38 @@
-<div align="center">
-  <img src="pi-goal-x.png" alt="pi-goal-x logo" width="560">
-</div>
+# pi-goal-x (session goal)
 
-<div align="center">
-  <a href="https://pi.dev/packages?type=extension" target="_blank" rel="noopener noreferrer">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="assets/badge-dark.svg">
-      <img src="assets/badge-light.svg" alt="TOP 0.2% of Pi coding agent extensions: #6 of 3,177 by downloads · Oct 2, 2026 (best recorded rank)" width="480">
-    </picture>
-  </a>
-</div>
-
-# pi-goal-x
-
-Adds `/goal` functionality to [pi](https://pi.dev). The agent helps you define a goal and plan, continues working on it automatically, and submits the result to an optional independent completion auditor.
-
-The extension saves goal objectives, tasks, and progress across sessions. You can pause, resume, revise, or switch goals as your work changes.
-
-## Install
-
-### Local patch: background-command `GOAL_WAIT`
-
-With an active auto-continue goal, the agent can include the literal
-`GOAL_WAIT` in its final assistant reply to suspend automatic continuation,
-but only while this session has an `exec_command` session still running in the
-background (the patched pi-codex-tools; check with `exec_list`). The first
-`GOAL_WAIT` only asks the agent to confirm nothing independent can advance;
-a second one in a row enters the wait. User text, tool output, and thinking
-blocks do not request waiting.
-
-A user message or the session's `monitor-event` notification (sent every 10
-minutes with new output and once on exit, or on each burst with
-`notify="output"`) releases the wait. The existing incoming turn handles the
-wakeup; no extra goal turn is scheduled. Goal completion, manual pause, budget
-limits, and autonomous run counters retain their normal meaning.
-
-Waiting has no polling timer or deadline and survives reloading. Background
-sessions are local to the Pi process and do not restart on reload; a user
-message can always release the wait. This mode is separate from the existing
-strict-contract timed wait and relies on the `pi-monitor:query` /
-`pi-monitor:notification` events answered by the patched pi-codex-tools
-(pi-event-monitor is no longer used).
-
-### Local patch: proposals apply without a confirmation dialog
-
-`propose_goal_draft` and `set_goal_tasks` no longer open a Confirm dialog. A
-guided `/goal`, `/sisyphus`, or `/goal-tweak` draft still clarifies the request
-in conversation, but the proposal creates or revises the goal and its task list
-the moment the agent calls the tool, and the proposal summary is written to the
-transcript. Use `/goal-cancel` while drafting to discard a draft, and
-`/goal-settings` or `Ctrl+Shift+A` to choose the auditor; the per-proposal
-auditor toggle and `PI_GOAL_AUTO_CONFIRM` are gone.
-
-```bash
-pi install npm:pi-goal-x
-```
-
-## Create a goal
-
-```text
-/goal Add CSV export to the reports page, with documentation and tests.
-```
-
-The agent discusses the goal with you, asks focused questions where needed, and then creates the goal with its objective, task plan, and completion requirements. The proposal summary appears in the transcript, and the agent starts working and continues automatically while the goal is active.
-
-You can specify completion requirements, such as passing the test suite or producing a report with every required section. The agent tracks tasks and subtasks, records evidence, and works toward those requirements. If it gets blocked and needs your input, you can resolve the issue and resume.
-
-If you already have a complete objective, use `/goal-direct <objective>` to create the goal and start immediately without drafting.
-
-## Goal types
-
-| Type | Behaviour | Example uses |
-| --- | --- | --- |
-| **Regular** — `/goal` | An outcome to achieve, with the agent choosing and adapting the plan. | Features, debugging, research, and documentation. |
-| **Sisyphus** — `/sisyphus` | An ordered plan that the agent follows one step at a time. | Migrations, staged refactors, and release procedures. |
-
-For an ordered goal, you can provide the steps or define them with the agent:
-
-```text
-/sisyphus Migrate authentication in this order:
-1. Add the new token validator.
-2. Update login and session refresh to use it.
-3. Remove the old validator.
-4. Run the authentication tests.
-```
-
-Use `/sisyphus-direct <objective>` to start an ordered goal without drafting.
-
-## Tasks and subtasks
-
-The agent can divide a goal into tasks and subtasks, each describing part of the work required to complete it. During guided goal creation, you review the proposed plan before work begins.
-
-For example, a CSV export goal could have this task plan:
-
-```text
-Add CSV export to reports
-├─ Review the report data and active filters
-├─ Implement CSV export
-│  ├─ Generate the CSV from filtered results
-│  └─ Add a download button
-├─ Test the export
-└─ Document how to use it
-```
-
-As work progresses, the agent marks the current task, records completed work, and explains any skipped tasks. The dashboard shows what is done and what remains, including progress within subtasks. Task progress is saved when you pause and remains available in later sessions.
-
-Tasks can also have their own completion requirements—for example, “The download contains only rows matching the active filters.” The agent records evidence against those requirements, and the completion auditor uses that evidence when reviewing the overall result.
-
-Use `/goal-tweak <change>` to discuss revisions to the goal and its plan. Task tracking, completion requirements, and subtask depth are configurable in `/goal-settings`.
-
-## Completion auditor
-
-When enabled, a separate agent reviews the work before the goal is accepted as complete. It checks the objective, tasks, recorded evidence, completion requirements, and workspace.
-
-If the auditor approves, the goal is archived as complete. If it identifies unmet requirements, the goal remains open with feedback describing the work still needed. You can choose the auditor model in `/goal-settings` and toggle auditing for the focused goal with `Ctrl+Shift+A`.
-
-## Progress and goal controls
-
-The dashboard above the editor shows the goal's status, task progress, current task, elapsed time, and token usage. Press `Ctrl+Shift+T` to expand it for the full task tree, completion requirements, evidence, and recent activity. Audit progress and results appear there too.
-
-A project can have several open goals, with one focused goal per session. Switch with `/goal-focus`, pause with `/goal-pause`, or use `/goal-tweak` to discuss changes to the current goal. Pressing `Esc` during active work also pauses the goal; in the expanded dashboard, it collapses the view.
+Adds `/goal` to [pi](https://pi.dev). A pi session has at most one goal. While it is active, the agent keeps working on it: every run that ends normally is followed by a continuation, until an independent auditor accepts the completion or the goal is cleared.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
-| `/goal [idea]` | Discuss, plan, and create a regular goal. |
-| `/sisyphus [idea]` | Discuss, plan, and create an ordered goal. |
-| `/goal-direct <objective>` | Create and start a regular goal immediately. |
-| `/sisyphus-direct <objective>` | Create and start an ordered goal immediately. |
-| `/goal-list` | List open goals. |
-| `/goal-status` | Show the focused goal and its progress. |
-| `/goal-focus` | Choose an open goal to work on. |
-| `/goal-unfocus` | Leave the current goal open without focusing on it. |
-| `/goal-tweak <change>` | Revise the current goal with the agent. |
-| `/goal-pause` | Pause work on the focused goal. |
-| `/goal-resume` | Resume a paused or blocked goal. |
-| `/goal-clear` | Archive the focused goal after confirmation. |
-| `/goal-cancel` | Cancel a draft that is still being discussed. |
-| `/goal-settings` | Configure goal behaviour and the auditor. |
+| `/goal <objective>` | Set this session's goal and start working on it. An existing goal is replaced. |
+| `/goal` | Show the current goal. |
+| `/goal-direct <objective>` | Same as `/goal <objective>`, for launchers that use this name. |
+| `/goal-clear` | Remove the goal. The agent stops continuing it. |
 
-For troubleshooting, use `/goal-status verbose` for more detail, `/goal-status health` or `/goal-recovery` to check for problems, and `/goal-refresh` to reload saved goals and settings after external changes. `/goal-recovery repair` offers repairs after confirmation.
+User messages are always taken as they are. Pressing Esc stops the current run; the goal stays active and the next message continues it.
 
-## Settings
+## How it works
 
-Open `/goal-settings` to change these options. You can save defaults for all projects, override them for the current project, or remove an override to use the inherited value.
+- The goal is stored as an entry of the pi session, with the session id. Other sessions in the same checkout, and forks of the session, do not see it.
+- Every model request carries the objective at its head, so the goal survives compaction.
+- The agent completes the goal with `update_goal({ status: "complete", completion_summary })`. A read-only auditor session on the same model inspects the repository and must end its report with `<approved/>`; otherwise the goal stays active and the report goes back to the agent.
 
-| Setting | What it controls |
-| --- | --- |
-| Explicit execution contracts (`strictExecutionContract`) | Opt-in ready/wait protocol with one missing-decision repair, then pause. Defaults to `false`: successful executions continue automatically. |
-| Autonomous run allowance (`maxAutonomousRuns`) | Positive whole number of extension-started runs per creation or `/goal-resume` period. **Unset means unlimited; zero disables automatic continuation.** Settings edits change the limit without resetting usage. |
-| Autonomous runs line (`showAutonomousRuns`) | Controls the `Autonomous runs: N/limit` line that appears for a finite allowance. Defaults to `true`. |
-| Task tracking (`disableTasks`) | Turn task lists on or off. Set to `true` to disable them. |
-| Subtask depth (`subtaskDepth`) | Limit how many levels of subtasks the agent can create. |
-| Completion requirements (`disableContracts`) | Turn explicit goal and task completion requirements on or off. Set to `true` to disable them. |
-| Unfocused reminder (`hideUnfocusedPrompt`) | When a session has no focused goal but open goals exist in the selected pool, the agent receives a `[PI GOAL UNFOCUSED]` reminder on every request. Set to `true` to stop that reminder. Defaults to `false`. This is independent of `hideUnfocusedBanner`, which hides only the unfocused widget and status hint. Neither setting selects or resumes a goal; the separate `autoSelectSingleGoal` setting still applies. |
-| Auditor disabled | Turn off independent completion review. |
-| Auditor provider, model, and thinking level | Choose which model reviews completed work and its reasoning effort. |
+## Waiting for a background command: `GOAL_WAIT`
 
-## License
+When only a background `exec_command` session (the patched pi-codex-tools; see `exec_list`) can advance the goal, the agent ends its final reply with `GOAL_WAIT`. The first `GOAL_WAIT` only asks the agent to confirm that nothing independent can advance; a second one in a row enters the wait. Without a running background session, no wait is entered and the agent is told why.
 
-MIT
+While waiting, no continuation is sent. A user message or the session's `monitor-event` notification ends the wait; that message starts the next run, so no extra run is added. The wait survives reloading the session.
+
+## Goals from pi-goal-x 0.32 and earlier
+
+Older versions kept goals in `.pi/goals/active_goal_*.md`, shared by all sessions of a checkout, with states such as paused, blocked or interrupted. When a session without a new goal entry starts, it reads the goal it focused, or failing that the goal its scheduler claimed, and continues it as active (or waiting, if it was saved waiting). Completed goals and goals owned by another session are not taken over. The files are left unchanged.
+
+## Test
+
+```bash
+npm test
+```
+
+The tests load pi's packages from the pi installation next to the running `node` (override with `PI_SDK_ROOT`).
